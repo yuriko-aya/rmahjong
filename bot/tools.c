@@ -17,6 +17,36 @@
 
 
 #include "tools.h"
+#include <string.h>
+
+#define MAX_CACHE_N 140
+#define MAX_CACHE_K 20
+
+static double combination_cache[MAX_CACHE_N][MAX_CACHE_K];
+static int cache_initialized = 0;
+
+static void init_combination_cache() {
+	if (cache_initialized) return;
+	
+	memset(combination_cache, 0, sizeof(combination_cache));
+	int n, k;
+	
+	// Build Pascal's triangle
+	for (n = 0; n < MAX_CACHE_N; n++) {
+		combination_cache[n][0] = 1.0;
+		if (n < MAX_CACHE_K) {
+			combination_cache[n][n] = 1.0;
+		}
+	}
+	
+	for (n = 2; n < MAX_CACHE_N; n++) {
+		for (k = 1; k < MAX_CACHE_K && k < n; k++) {
+			combination_cache[n][k] = combination_cache[n-1][k-1] + combination_cache[n-1][k];
+		}
+	}
+	
+	cache_initialized = 1;
+}
 
 static int factorial(int x) {
 	int v = 1;
@@ -54,6 +84,8 @@ static double factorial_d(int x) {
 }
 
 double combinations_d(int n, int k) {
+	init_combination_cache();
+	
 	if (n < k) {
 		return 0;
 	}
@@ -61,7 +93,13 @@ double combinations_d(int n, int k) {
 	if (n - k < k) {
 		k = n - k;
 	}
+	
+	// Use cache if within bounds
+	if (n < MAX_CACHE_N && k < MAX_CACHE_K) {
+		return combination_cache[n][k];
+	}
 
+	// Fall back to calculation for large values
 	double s = 1; 
 	int i;
 	for (i = n - k + 1; i <= n; i++) {

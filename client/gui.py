@@ -147,7 +147,7 @@ class Button(Widget):
 	def bg_surface(self):
 		surface = self.create_bg_surface()
 		surface.fill((0,0,0,90))
-		textsurface = graphics.font.render(self.label, True, (255,255,255))
+		textsurface = graphics.game_font.render(self.label, True, (255,255,255))
 		px = (surface.get_width() - textsurface.get_width()) / 2
 		py = (surface.get_height() - textsurface.get_height()) / 2
 		surface.blit(textsurface, (px, py))
@@ -191,7 +191,7 @@ class Label(Widget):
 	def update_text(self, text):
 		surface = self.create_bg_surface()
 		surface.fill(self.bg_color)
-		textsurface = graphics.font.render(text, True, self.color)
+		textsurface = graphics.game_font.render(text, True, self.color)
 		graphics.blit_to_center(surface, textsurface)
 		self.set_surface(surface)
 
@@ -200,7 +200,7 @@ class TextWidget(Widget):
 	
 	def __init__(self, position, text, color = (255,255,255), font = None):
 		if font is None:
-			font = graphics.font
+			font = graphics.game_font
 		textsurface = font.render(text, True, color)
 		w = textsurface.get_width()
 		h = textsurface.get_height()		
@@ -234,16 +234,16 @@ class PlayerBox(Widget):
 			surface.fill((110,110,110,90))
 		else:
 			surface.fill((0,0,0,90))
-		textsurface = graphics.font.render(self.player_name, True, (255,255,255))
+		textsurface = graphics.game_font.render(self.player_name, True, (255,255,255))
 		px = (surface.get_width() - textsurface.get_width()) / 2
 		py = (surface.get_height() - textsurface.get_height()) / 4
 		surface.blit(textsurface, (px, py))
-		textsurface = graphics.font.render(str(self.score), True, (255,255,255))
+		textsurface = graphics.game_font.render(str(self.score), True, (255,255,255))
 		px = (surface.get_width() - textsurface.get_width()) / 2
 		py = (surface.get_height() - textsurface.get_height()) / 4 * 3
 		surface.blit(textsurface, (px, py))
 
-		textsurface = graphics.font_small.render(self.wind.capitalize(), True, (128,128,128))
+		textsurface = graphics.game_font_small.render(self.wind.capitalize(), True, (128,128,128))
 		px = surface.get_width() - textsurface.get_width()
 		py = 0
 		surface.blit(textsurface, (px, py))
@@ -265,7 +265,7 @@ class ShoutBox(Widget):
 		rect = self.get_rect()
 		pygame.draw.ellipse(surface, (255,255,255), rect)
 
-		textsurface = graphics.font.render(text, True, (0,0,0))
+		textsurface = graphics.game_font.render(text, True, (0,0,0))
 		graphics.blit_to_center(surface, textsurface)
 		self.set_surface(surface)
 
@@ -283,7 +283,7 @@ class Table(Widget):
 		self.row = row
 
 	def text(self, text, row_change, x = None, color = (255,255,255)):
-		textsurface = graphics.font.render(text, True, color)
+		textsurface = graphics.game_font.render(text, True, color)
 		if not x:
 			x = self.left_border
 		self.surface.blit(textsurface, (x, self.row))
@@ -291,7 +291,7 @@ class Table(Widget):
 			self.row += row_change
 
 	def text_center(self, text, row_change, color = (255,255,255)):
-		textsurface = graphics.font.render(text, True, color)
+		textsurface = graphics.game_font.render(text, True, color)
 		self.surface.blit(textsurface, ((self.size[0] - textsurface.get_width()) / 2, self.row))
 		if row_change:
 			self.row += row_change
@@ -402,17 +402,17 @@ class GameSummary(Widget):
 		surface.fill((0,0,0,110))
 
 		color = (255,255,255)
-		textsurface = graphics.font.render(_("Round wind"), True, color)
+		textsurface = graphics.game_font.render(_("Round wind"), True, color)
 		surface.blit(textsurface, (20, 20))
 
-		textsurface = graphics.font.render(_("Dora indicator(s)"), True, color)
+		textsurface = graphics.game_font.render(_("Dora indicator(s)"), True, color)
 		surface.blit(textsurface, (20, 105))
 
 		tile_painter.draw_tile(surface, (20, 40), round_wind)
 		tile_painter.draw_tile_list(surface, (20, 125), dora_indicators, space = 3)
 
 		if uradora_indicators:
-			textsurface = graphics.font.render(_("Uradora indicator(s)"), True, color)
+			textsurface = graphics.game_font.render(_("Uradora indicator(s)"), True, color)
 			surface.blit(textsurface, (20, 185))
 			tile_painter.draw_tile_list(surface, (20, 205), uradora_indicators, space = 3)
 

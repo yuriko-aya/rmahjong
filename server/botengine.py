@@ -17,7 +17,7 @@
 
 from subprocess import PIPE, Popen
 from threading import Thread, Lock
-from Queue import Queue
+from queue import Queue
 from tile import Tile, Pon, Chi
 
 BOT_PATH = "../bot/bot"
@@ -37,7 +37,7 @@ class BotEngineThread(Thread):
 
 	def run(self):
 		while not self.thread_quit:
-			line = self.process_out.readline()
+			line = self.process_out.readline().decode('utf-8')
 			self.queue.put(line, True)
 
 class BotEngine():
@@ -71,7 +71,7 @@ class BotEngine():
 
 	def get_tiles(self, blocking = False):
 		if self._is_next_line() or blocking:
-			return map(Tile, (self._read_line().strip().split()))
+			return list(map(Tile, (self._read_line().strip().split())))
 		else:
 			return None
 
@@ -150,7 +150,8 @@ class BotEngine():
 		self._write_sets(sets)
 
 	def _write(self, string):
-		self.process_in.write(string)
+		self.process_in.write(string.encode('utf-8'))
+		self.process_in.flush()
 
 	def _set_tiles(self, tiles):
 		message = " ".join((tile.name for tile in tiles))

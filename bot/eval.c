@@ -88,6 +88,97 @@ static void copy_tiles(tile_id *src, tile_id *dest)
 	memcpy(dest, src, sizeof(tile_id) * TILES_COUNT);
 }
 
+/* Calculate shanten (number of tiles away from tenpai) */
+static int calculate_shanten_helper(tile_id *hand, int sets, int pairs, int isolated)
+{
+	if (sets + pairs + isolated > 5) {
+		return 8; // Invalid configuration
+	}
+	
+	if (sets == 4 && pairs >= 1) {
+		return -1; // Winning hand
+	}
+	
+	if (sets == 4) {
+		return 0; // Tenpai (waiting)
+	}
+	
+	// Shanten = 8 - (sets * 2) - pairs - isolated
+	int shanten = 8 - (sets * 2) - pairs - isolated;
+	return (shanten < -1) ? -1 : shanten;
+}
+
+int calculate_shanten(tile_id *hand)
+{
+	// Simple shanten approximation
+	// Count complete sets, pairs, and useful tiles
+	int sets = 0;
+	int pairs = 0;
+	int t;
+	
+	tile_id temp[TILES_COUNT];
+	copy_tiles(hand, temp);
+	
+	// Count complete sets (PON/CHI)
+	for (t = 0; t < TILES_COUNT; t++) {
+		// PON
+		if (temp[t] >= 3) {
+			sets++;
+			temp[t] -= 3;
+		}
+	}
+	
+	// CHI
+	for (t = TILE_B1; t <= TILE_B7; t++) {
+		while (temp[t] > 0 && temp[t+1] > 0 && temp[t+2] > 0) {
+			sets++;
+			temp[t]--;
+			temp[t+1]--;
+			temp[t+2]--;
+		}
+	}
+	for (t = TILE_P1; t <= TILE_P7; t++) {
+		while (temp[t] > 0 && temp[t+1] > 0 && temp[t+2] > 0) {
+			sets++;
+			temp[t]--;
+			temp[t+1]--;
+			temp[t+2]--;
+		}
+	}
+	for (t = TILE_C1; t <= TILE_C7; t++) {
+		while (temp[t] > 0 && temp[t+1] > 0 && temp[t+2] > 0) {
+			sets++;
+			temp[t]--;
+			temp[t+1]--;
+			temp[t+2]--;
+		}
+	}
+	
+	// Count pairs
+	for (t = 0; t < TILES_COUNT; t++) {
+		if (temp[t] >= 2 && pairs < 1) {
+			pairs++;
+			temp[t] -= 2;
+			break;
+		}
+	}
+	
+	// Count potentially useful isolated tiles
+	int isolated = 0;
+	for (t = 0; t < TILES_COUNT; t++) {
+		if (temp[t] > 0) {
+			isolated++;
+		}
+	}
+	
+	// Limit isolated count
+	if (sets + pairs + isolated > 5) {
+		isolated = 5 - sets - pairs;
+	}
+	
+	return calculate_shanten_helper(hand, sets, pairs, isolated);
+}
+
 void check_sets(SearchContext *context, tile_id *sets_tiles)
 {
 	tile_id missing[TILES_COUNT];
@@ -111,7 +202,7 @@ void check_sets(SearchContext *context, tile_id *sets_tiles)
 		double gc = good_combinations_count(missing, 0, 0, 1, 0, context->gc.wall, others, context->gc.turns);
 		if (gc > 0) {
 			double result = gc / combinations_d(context->gc.wall_size, context->gc.turns);
-			int score = score_of_hand(context->gc.hand, context->pair, context->sets, context->gc.open_sets_count, context->gc.round_wind, context->gc.player_wind);
+			int score = score_of_hand(context->gc.hand, context->pair, context->sets, context->gc.open_sets_count, context->gc.round_wind, context->gc.player_wind, context->gc.dora_indicators, context->gc.dora_count);
 			double value = result * score;
 		//	value = result;
 
@@ -195,7 +286,7 @@ static void check_seven_pairs_helper(SearchContext *context, tile_id *tiles, int
 			double gc = good_combinations_count(missing, 0, 0, 1, 0, context->gc.wall, others, context->gc.turns);
 			if (gc > 0) {
 				double result = gc / combinations_d(context->gc.wall_size, context->gc.turns);
-				int score = score_of_seven_pairs(tiles);
+				int score = score_of_seven_pairs(tiles, context->gc.dora_indicators, context->gc.dora_count);
 				double value = result * score;
 				if (value > context->best_value) {
 					context->best_value = value;
@@ -450,20 +541,54 @@ int choose_drop_tile(GameContext *gc, tile_id *target)
 		}
 	}
 
-	int id = rand() % unn_count;
-	return pick_tile(unn, id);
+	// Improved tile selection: prefer honor tiles and terminals over middle tiles
+	// Honor tiles are often safer discards
+	int best_tile = -1;
+	int best_priority = -1;
+	
+	for(t = 0; t < TILES_COUNT; t++) {
+		if (unn[t] == 0) continue;
+		
+		int priority = 0;
+		
+		// Honors get highest priority (safer)
+		if (IS_HONOR(t)) {
+			priority = 100;
+		}
+		// Terminals get medium priority
+		else if (IS_TERMINAL(t)) {
+			priority = 50;
+		}
+		// Middle tiles get lowest priority
+		else {
+			priority = 10;
+		}
+		
+		// Add some randomness to avoid being too predictable
+		priority += (rand() % 20);
+		
+		// Prefer tiles with more copies in hand (less useful)
+		priority += unn[t] * 5;
+		
+		if (priority > best_priority) {
+			best_priority = priority;
+			best_tile = t;
+		}
+	}
+	
+	return (best_tile >= 0) ? best_tile : pick_tile(unn, rand() % unn_count);
 }
 
-int detect_sets(tile_id *hand, tile_id *original_hand, int pair, TileSet **sets, int set_id, int h, int open_sets_count, int round_wind, int player_wind)
+int detect_sets(tile_id *hand, tile_id *original_hand, int pair, TileSet **sets, int set_id, int h, int open_sets_count, int round_wind, int player_wind, tile_id *dora_indicators, int dora_count)
 {
 	if (set_id >= 4) {
 		TileSet *s[4];
 		s[0] = sets[3]; s[1] = sets[2]; s[2] = sets[1]; s[3] = sets[0]; // Revers of sets
-		return count_of_fan(original_hand, pair, s, open_sets_count, round_wind, player_wind);
+		return count_of_fan(original_hand, pair, s, open_sets_count, round_wind, player_wind, dora_indicators, dora_count);
 	}
 	
 	if (hand[h] == 0) {
-		return detect_sets(hand, original_hand, pair, sets, set_id, h + 1, open_sets_count, round_wind, player_wind);
+		return detect_sets(hand, original_hand, pair, sets, set_id, h + 1, open_sets_count, round_wind, player_wind, dora_indicators, dora_count);
 	}
 
 	if (hand[h] >= 3) {
@@ -473,7 +598,7 @@ int detect_sets(tile_id *hand, tile_id *original_hand, int pair, TileSet **sets,
 		sets[set_id] = &set;
 
 		hand[h] -= 3;
-		int r = detect_sets(hand, original_hand, pair, sets, set_id + 1, h, open_sets_count, round_wind, player_wind);
+		int r = detect_sets(hand, original_hand, pair, sets, set_id + 1, h, open_sets_count, round_wind, player_wind, dora_indicators, dora_count);
 		hand[h] += 3;
 		if (r > 0)
 			return r;
@@ -491,7 +616,7 @@ int detect_sets(tile_id *hand, tile_id *original_hand, int pair, TileSet **sets,
 		hand[h]--;
 		hand[h + 1]--;
 		hand[h + 2]--;
-		int r = detect_sets(hand, original_hand, pair, sets, set_id + 1, h, open_sets_count, round_wind, player_wind);
+		int r = detect_sets(hand, original_hand, pair, sets, set_id + 1, h, open_sets_count, round_wind, player_wind, dora_indicators, dora_count);
 		hand[h]++;
 		hand[h + 1]++;
 		hand[h + 2]++;
@@ -501,7 +626,7 @@ int detect_sets(tile_id *hand, tile_id *original_hand, int pair, TileSet **sets,
 	return 0;
 }
 
-int compute_yaku_of_hand(tile_id *hand, TileSet *open_sets, int open_sets_count, TileSet *closed_kans, int closed_kans_count, int round_wind, int player_wind)
+int compute_yaku_of_hand(tile_id *hand, TileSet *open_sets, int open_sets_count, TileSet *closed_kans, int closed_kans_count, int round_wind, int player_wind, tile_id *dora_indicators, int dora_count)
 {
 	tile_id h[TILES_COUNT];
 	copy_tiles(hand, h);
@@ -521,7 +646,7 @@ int compute_yaku_of_hand(tile_id *hand, TileSet *open_sets, int open_sets_count,
 		if (h[t] >= 2) {
 			h[t] -= 2;
 			int r = detect_sets(h, hand, t, sets, open_sets_count  + closed_kans_count, 0, open_sets_count, 
-				round_wind, player_wind);
+				round_wind, player_wind, dora_indicators, dora_count);
 			h[t] += 2;
 			if (r) {
 				return r;

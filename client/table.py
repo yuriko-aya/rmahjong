@@ -17,8 +17,28 @@
 
 import pygame
 from pygame import display
+
+# Configure PyOpenGL before importing GL modules  
+# Monkey-patch context validation to work with pygame's OpenGL context
+import OpenGL
+OpenGL.ERROR_CHECKING = False
+OpenGL.ERROR_ON_COPY = False
+OpenGL.FULL_LOGGING = False
+OpenGL.STORE_POINTERS = False
+
 import OpenGL.GL as gl
 import OpenGL.GLU as glu
+
+# Patch contextdata to always return a valid "context" for pygame
+from OpenGL import contextdata
+_original_getContext = contextdata.getContext
+def _patched_getContext(context=None):
+	try:
+		return _original_getContext(context)
+	except:
+		# Return a dummy context object for pygame
+		return id(pygame.display.get_surface())
+contextdata.getContext = _patched_getContext
 from tilepainter import TilePainter
 from tilepainter import draw_face_x, draw_face_y, draw_face_z, draw_face_triangle
 from tilepainter import draw_face_xy_skew, draw_face_xz_skew, draw_face_yz_skew
@@ -323,25 +343,33 @@ class Table:
 	def init_wall(self):
 		wall = []
 
-		for x in xrange(17):
+		for x in range(17):
 			wall.append(self.new_dummy_tile(((16-x)*2 - 17, -10, 1.22), (180,90)))
 			wall.append(self.new_dummy_tile(((16-x)*2 - 17, -10, 0), (180,90)))
 
-		for x in xrange(17):
+		for x in range(17):
 			wall.append(self.new_dummy_tile((-19, x*2 -7, 1.22), (-90,90)))
 			wall.append(self.new_dummy_tile((-19, x*2 -7, 0), (-90,90)))
 
-		for x in xrange(17):
+		for x in range(17):
 			wall.append(self.new_dummy_tile((x*2 - 17, 28, 1.22), (180,90)))
 			wall.append(self.new_dummy_tile((x*2 - 17, 28, 0), (180,90)))
 
-		for x in xrange(17):
+		for x in range(17):
 			wall.append(self.new_dummy_tile((17.5, (16-x)*2 -7 , 1.22), (90,90)))
 			wall.append(self.new_dummy_tile((17.5, (16-x)*2 -7 , 0), (90,90)))
 		self.wall = wall
 
-	def break_wall(self, dice_num):
-		w = utils.right_shift_list(self.wall, (dice_num % 4) * 34)
+	def break_wall(self, dice_num, wid):
+		if wid == 1:
+			offset = dice_num + 2
+		elif wid == 2:
+			offset = dice_num + 1
+		elif wid == 3:
+			offset = dice_num
+		else:
+			offset = dice_num - 1
+		w = utils.right_shift_list(self.wall, (offset % 4) * 34)
 		w = utils.left_shift_list(w, dice_num * 2)
 
 		for tile in w[:4 * 13]:
@@ -351,7 +379,7 @@ class Table:
 
 		o1, o2, o3 = [], [], []
 
-		for x in xrange(13):
+		for x in range(13):
 			o1.append(self.new_other_hand_tile(1, x))
 			o2.append(self.new_other_hand_tile(2, x))
 			o3.append(self.new_other_hand_tile(3, x))
@@ -510,43 +538,74 @@ class Table:
 		return 2.66
 
 	def pick_object_on_position(self, position):
+		# Use color picking instead of selection buffer (PyOpenGL 3.x compatible)
+		# Render each tile with a unique color, then read the pixel at mouse position
+		
 		v = gl.glGetIntegerv(gl.GL_VIEWPORT)
-		gl.glSelectBuffer(len(self.tiles) * 20)
-		gl.glRenderMode(gl.GL_SELECT)
-		gl.glInitNames()
+		
+		# Save current state
+		gl.glPushAttrib(gl.GL_ALL_ATTRIB_BITS)
+		
+		# Disable lighting and textures for color picking
+		gl.glDisable(gl.GL_LIGHTING)
+		gl.glDisable(gl.GL_TEXTURE_2D)
+		gl.glDisable(gl.GL_BLEND)
+		gl.glDisable(gl.GL_DITHER)
+		gl.glDisable(gl.GL_FOG)
+		
+		# Clear and setup for picking
+		gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
 		self._draw_init()
-		gl.glPushName(-1)
-
-		gl.glMatrixMode(gl.GL_PROJECTION)
-		gl.glPushMatrix()
-		gl.glLoadIdentity()
-		glu.gluPickMatrix(position[0], v[3] - position[1], 2.0, 2.0, v);
-
-		setup_perspective()
-
-		gl.glMatrixMode(gl.GL_MODELVIEW)
-
-		gl.glClear(gl.GL_COLOR_BUFFER_BIT)
-		self._draw_init()
-
-
+		
+		# Render each tile with a unique color based on its ID
 		for tile_id, tile in enumerate(self.tiles):
-			gl.glLoadName(tile_id)
+			if not tile.visible:
+				continue
+			# Encode tile_id as RGB color (tile_id + 1 to avoid black background)
+			r = ((tile_id + 1) & 0xFF) / 255.0
+			g = (((tile_id + 1) >> 8) & 0xFF) / 255.0
+			b = (((tile_id + 1) >> 16) & 0xFF) / 255.0
+			gl.glColor3f(r, g, b)
 			tile.draw()
-		pygame.display.flip()
-
-
+		
 		gl.glFlush()
-		hits = gl.glRenderMode(gl.GL_RENDER)
-		gl.glMatrixMode(gl.GL_PROJECTION)
-		gl.glPopMatrix()
-		gl.glMatrixMode(gl.GL_MODELVIEW)
-
-		if hits:
-			hits.sort(key = lambda s: s.near)
-			tile_id = hits[0].names[0]
-			return self.tiles[tile_id]
-		return None
+		
+		# Read pixel at mouse position (flip Y coordinate)
+		x = int(position[0])
+		y = int(v[3] - position[1])
+		
+		# Read the pixel color
+		pixel = gl.glReadPixels(x, y, 1, 1, gl.GL_RGB, gl.GL_UNSIGNED_BYTE)
+		
+		# Restore state
+		gl.glPopAttrib()
+		
+		# Decode the tile ID from the color
+		result = None
+		if pixel is not None:
+			# Handle both bytes and numpy array formats
+			import numpy
+			if isinstance(pixel, bytes):
+				# Direct bytes format
+				if len(pixel) >= 3:
+					r, g, b = pixel[0], pixel[1], pixel[2]
+					tile_id = (r | (g << 8) | (b << 16)) - 1
+					
+					if 0 <= tile_id < len(self.tiles):
+						result = self.tiles[tile_id]
+			elif isinstance(pixel, numpy.ndarray):
+				flat = pixel.flatten()
+				if len(flat) >= 3:
+					r, g, b = int(flat[0]), int(flat[1]), int(flat[2])
+					tile_id = (r | (g << 8) | (b << 16)) - 1
+					
+					if 0 <= tile_id < len(self.tiles):
+						result = self.tiles[tile_id]
+		
+		# Force a redraw to restore normal display
+		self.need_redraw = True
+		
+		return result
 
 	def on_left_button_down(self, position):
 		tile = self.pick_object_on_position(position)

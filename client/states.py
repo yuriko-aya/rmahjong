@@ -169,7 +169,7 @@ class StartServerState(OfflineState):
 			process = subprocess.Popen([ self.get_server_filename(), str(self.number_of_players) ], bufsize = 0, stdout = subprocess.PIPE)
 			process_out = process.stdout
 			# TODO: Nonblocking server start
-			response = process_out.readline()
+			response = process_out.readline().decode('utf-8')
 			if response != "Init done\n":
 				self.show_error("Initialization of server failed")
 				logging.error("Server response: " + response)
@@ -177,7 +177,7 @@ class StartServerState(OfflineState):
 			else:
 				self.mahjong.set_server_process(process)
 				self.mahjong.set_state(ConnectingState(self.mahjong, "localhost"))
-		except OSError, e:
+		except OSError as e:
 			self.show_error("Server: " + str(e))
 			if process:
 				process.terminate()
@@ -554,8 +554,8 @@ class ScoreState(RoundPreparingState):
 		results = []
 		for wind in winds:
 			name = (self.mahjong.get_player_name(wind))
-			score = (int(self.message[wind + "_score"]))
-			payment = (int(self.message[wind + "_payment"]))
+			score = (int(float(self.message[wind + "_score"])))
+			payment = (int(float(self.message[wind + "_payment"])))
 			results.append((name, score, payment))
 		results.sort(key = lambda r: r[1], reverse = True)
 		return results
@@ -643,13 +643,13 @@ class TestState(State):
 		for w in winds:
 			self.mahjong.set_riichi(w)
 
-		for x in xrange(7):
+		for x in range(7):
 			self.mahjong.table.new_other_hand_tile(1, x)
 			self.mahjong.table.new_other_hand_tile(2, x)
 			self.mahjong.table.new_other_hand_tile(3, x)
 
 
-		for x in xrange(4):
+		for x in range(4):
 			self.mahjong.table.add_open_set(x, [ "DR", "DR", "DR", "C4" ], 3)
 			self.mahjong.table.add_open_set(x, [ "C1", "C2", "C3", "C4" ], 3)
 			self.mahjong.table.add_open_set(x, [ "B7", "B8", "B9", "C4" ], 3)

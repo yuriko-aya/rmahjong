@@ -15,7 +15,12 @@
 # <http://www.gnu.org/licenses/>.
 
 
+# Workaround for pygame 2.6.1 + Python 3.14 circular import bug
+import sys
 import pygame
+# Directly setup pygame font to avoid circular import in sysfont
+pygame.init()
+
 import logging
 import gettext
 
@@ -131,17 +136,17 @@ class Mahjong:
 				frames += 1
 				t = pygame.time.get_ticks()
 				if (t - time) >= 1000:
-					print "FPS:",float(frames) / (t - time) * 1000
+					print("FPS:",float(frames) / (t - time) * 1000)
 					time = t
 					frames = 0
 
 
 	def init_player_boxes(self, names, player_winds, score):
 		self.player_boxes = [
-			PlayerBox((50, 700), names[0], player_winds[0], int(score[0]), direction_up, (0,-80)),
-			PlayerBox((954, 50), names[1], player_winds[1], int(score[1]), direction_left, (-210, 0)),
-			PlayerBox((700, 0), names[2], player_winds[2], int(score[2]), direction_up, (0,80)),
-			PlayerBox((0, 50), names[3], player_winds[3], int(score[3]), direction_right, (80,0)) ]
+			PlayerBox((50, 700), names[0], player_winds[0], int(float(score[0])), direction_up, (0,-80)),
+			PlayerBox((954, 50), names[1], player_winds[1], int(float(score[1])), direction_left, (-210, 0)),
+			PlayerBox((700, 0), names[2], player_winds[2], int(float(score[2])), direction_up, (0,80)),
+			PlayerBox((0, 50), names[3], player_winds[3], int(float(score[3])), direction_right, (80,0)) ]
 		for widget in self.player_boxes:
 			self.gui.add_widget(widget)
 
@@ -167,7 +172,7 @@ class Mahjong:
 
 	def player_id_by_wind(self, wind):
 		my_id = winds.index(self.my_wind)
-		for i in xrange(4):
+		for i in range(4):
 			if winds[(my_id + i) % 4] == wind:
 				return i
 		raise Exception("Unknown player: " + wind)
@@ -191,7 +196,7 @@ class Mahjong:
 		return "0.4"
 
 	def process_network_message(self, message):
-		print "Unknown message (%s): %s" % (self.state.__class__.__name__, repr(message))
+		print("Unknown message (%s): %s" % (self.state.__class__.__name__, repr(message)))
 
 	def arrange_hand(self):
 		self.table.arrange_hand()
@@ -204,16 +209,16 @@ class Mahjong:
 	def init_round(self, message):
 		self.reset_all()
 
+		self.my_wind = message["my_wind"]
+		wid = winds.index(self.my_wind)
+
 		# TODO: Random number from server
 		import random
-		self.table.break_wall(random.randint(1,6) + random.randint(1,6))
-
-		self.my_wind = message["my_wind"]
+		self.table.break_wall(random.randint(1,6) + random.randint(1,6), wid)
 
 		names = [ self.get_username(), message["right"], message["across"], message["left"] ]
 		scores = [ message["my_score"], message["right_score"], message["across_score"], message["left_score"] ]
-		wid = winds.index(self.my_wind)
-		player_winds = [ self.wind_names[ (wid + t) % 4 ] for t in xrange(4) ]
+		player_winds = [ self.wind_names[ (wid + t) % 4 ] for t in range(4) ]
 		self.init_player_boxes(names, player_winds, scores)
 		self.table.set_new_hand(message["hand"].split())
 		self.add_dora_indicator(message["dora_indicator"])
@@ -311,16 +316,14 @@ class Config:
 
 
 def main_init(config):
-	gettext.install('rmahjong', './data/locale', unicode=1)
+	gettext.install('rmahjong', './data/locale')
 	logging.basicConfig(filename = "client.log", format = "%(asctime)s - %(levelname)s - %(message)s", level = logging.DEBUG)
-	pygame.display.init()
-	pygame.font.init()
 	config.preinit()
 	try:
 		config.video_init()
-	except pygame.error, e:
-		print "!! Display init failed: " + str(e)
-		print "!! Openning fallback display without GL_MULTISAMPLEBUFFERS"
+	except pygame.error as e:
+		print("!! Display init failed: " + str(e))
+		print("!! Openning fallback display without GL_MULTISAMPLEBUFFERS")
 		config.disable_multisamples()
 		config.video_init()
 	init_fonts()
