@@ -14,7 +14,8 @@
 # along with this program; see the file COPYING. If not, see 
 # <http://www.gnu.org/licenses/>.
 
-import collections 
+import collections
+from functools import reduce
 from tile import Pon, Chi
 from tile import red_dragon, white_dragon, green_dragon, dragons
 from tile import bamboos, chars, pins, all_tiles, honors
@@ -375,13 +376,14 @@ itsu_sets_chars = [ Chi(chars[0], chars[1], chars[2]), Chi(chars[3], chars[4], c
 itsu_sets_pins = [ Chi(pins[0], pins[1], pins[2]), Chi(pins[3], pins[4], pins[5]), Chi(pins[6], pins[7], pins[8]) ]
 		
 def score_itsu(pair_tile, sets):
-	if (sets.count(itsu_sets_bamboos[0]) > 0 and sets.count(itsu_sets_bamboos[1]) > 0 and sets.count(itsu_sets_bamboos[2])) or \
-		(sets.count(itsu_sets_chars[0]) > 0 and sets.count(itsu_sets_chars[1]) > 0 and sets.count(itsu_sets_chars[2])) or \
-		(sets.count(itsu_sets_pins[0]) > 0 and sets.count(itsu_sets_pins[1]) > 0 and sets.count(itsu_sets_pins[2])):
+	if (sets.count(itsu_sets_bamboos[0]) > 0 and sets.count(itsu_sets_bamboos[1]) > 0 and sets.count(itsu_sets_bamboos[2]) > 0) or \
+		(sets.count(itsu_sets_chars[0]) > 0 and sets.count(itsu_sets_chars[1]) > 0 and sets.count(itsu_sets_chars[2]) > 0) or \
+		(sets.count(itsu_sets_pins[0]) > 0 and sets.count(itsu_sets_pins[1]) > 0 and sets.count(itsu_sets_pins[2]) > 0):
 		if is_sets_closed(sets):
 			return 2
 		else:
 			return 1
+	return 0
 
 def score_chanta(pair_tile, sets):
 	if pair_tile.is_nonterminal() or not for_any_sets(sets, lambda s: s.is_chi()):

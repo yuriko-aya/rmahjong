@@ -30,10 +30,12 @@ struct GameContext {
 	int round_wind;
 	int player_wind;
 	int closed_kans_count;
+	int dora_count;
 	TileSet open_sets[4];
 	TileSet closed_kans[4];
 	tile_id wall[TILES_COUNT];
 	tile_id hand[TILES_COUNT];
+	tile_id dora_indicators[10];
 };
 
 void init_gamecontext(GameContext *gc);

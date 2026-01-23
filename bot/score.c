@@ -37,6 +37,49 @@ int fan_to_score[14] = {
  32000,      // 13
 };
 
+tile_id get_dora_tile(tile_id indicator)
+{
+	// Honor tiles
+	if (indicator <= TILE_DW) {
+		// Dragons cycle: DR -> DG -> DW -> DR
+		return (indicator == TILE_DW) ? TILE_DR : indicator + 1;
+	}
+	if (indicator >= TILE_WE && indicator <= TILE_WN) {
+		// Winds cycle: WE -> WS -> WW -> WN -> WE
+		return (indicator == TILE_WN) ? TILE_WE : indicator + 1;
+	}
+	
+	// Number tiles
+	if (indicator >= TILE_B1 && indicator <= TILE_B9) {
+		return (indicator == TILE_B9) ? TILE_B1 : indicator + 1;
+	}
+	if (indicator >= TILE_P1 && indicator <= TILE_P9) {
+		return (indicator == TILE_P9) ? TILE_P1 : indicator + 1;
+	}
+	if (indicator >= TILE_C1 && indicator <= TILE_C9) {
+		return (indicator == TILE_C9) ? TILE_C1 : indicator + 1;
+	}
+	
+	return TILE_NONE;
+}
+
+int count_dora_in_hand(tile_id *hand, tile_id *dora_indicators, int dora_count)
+{
+	if (dora_count == 0) {
+		return 0;
+	}
+	
+	int total_dora = 0;
+	int i;
+	for (i = 0; i < dora_count; i++) {
+		tile_id dora = get_dora_tile(dora_indicators[i]);
+		if (dora != TILE_NONE) {
+			total_dora += hand[dora];
+		}
+	}
+	return total_dora;
+}
+
 static int suit_value(tile_id id)
 {
 	if (id >= TILE_C1) {
@@ -94,7 +137,7 @@ static int score_san_shoku_dokou(int tile_1, int tile_2, int tile_3)
 
 
 /* !! Open sets has to be at the end of array of sets */
-int count_of_fan(tile_id *tile, int pair, TileSet **sets, int open_sets_count, int round_wind, int player_wind)
+int count_of_fan(tile_id *tile, int pair, TileSet **sets, int open_sets_count, int round_wind, int player_wind, tile_id *dora_indicators, int dora_count)
 {
 	int fan = 0;
 	int s, t;
@@ -103,6 +146,9 @@ int count_of_fan(tile_id *tile, int pair, TileSet **sets, int open_sets_count, i
 	int chi_count = 0;
 	int pon_count = 0;
 	int dragons = 0;
+
+	// Add DORA
+	fan += count_dora_in_hand(tile, dora_indicators, dora_count);
 
 	/* Yaku-pai */
 	for (t = 0; t < 4; t++) {
@@ -335,9 +381,9 @@ int count_of_fan(tile_id *tile, int pair, TileSet **sets, int open_sets_count, i
 	return fan;
 }
 
-int score_of_hand(tile_id *tiles, int pair, TileSet **sets, int open_sets_count, int round_wind, int player_wind)
+int score_of_hand(tile_id *tiles, int pair, TileSet **sets, int open_sets_count, int round_wind, int player_wind, tile_id *dora_indicators, int dora_count)
 {
- 	int fan = count_of_fan(tiles, pair, sets, open_sets_count, round_wind, player_wind);   
+ 	int fan = count_of_fan(tiles, pair, sets, open_sets_count, round_wind, player_wind, dora_indicators, dora_count);   
 
 	if (fan == 0 && open_sets_count) {
 		return 0;
@@ -349,7 +395,7 @@ int score_of_hand(tile_id *tiles, int pair, TileSet **sets, int open_sets_count,
 	return fan_to_score[fan];
 }
 
-int score_of_seven_pairs(tile_id *hand)
+int score_of_seven_pairs(tile_id *hand, tile_id *dora_indicators, int dora_count)
 {
 
 	int t;
@@ -365,6 +411,9 @@ int score_of_seven_pairs(tile_id *hand)
 	}
 	
 	int fan = 2;
+	
+	// Add DORA
+	fan += count_dora_in_hand(hand, dora_indicators, dora_count);
 	for (t = 0; t < TILES_COUNT; t++) {
 		if (hand[t] > 0 && !IS_NONTERMINAL(t)) {
 			break;

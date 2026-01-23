@@ -22,21 +22,21 @@ import locale
 import OpenGL.GL as gl
 import OpenGL.GLU as glu
 
-font = None
-font_small = None
-font_large = None
+game_font = None
+game_font_small = None
+game_font_large = None
 
 
 def init_fonts():
-	global font, font_small, font_large
+	global game_font, game_font_small, game_font_large
 	if locale.getdefaultlocale()[0].startswith("fr"):
 		# We need a font with french special letters
 		font_name = "data/fonts/DejaVuSerif.ttf"
 	else:
 		font_name = "data/fonts/finalnew.ttf"
-	font = pygame.font.Font(font_name, 18)
-	font_small = pygame.font.Font(font_name, 14)
-	font_large = pygame.font.Font(font_name, 32)
+	game_font = pygame.font.Font(font_name, 18)
+	game_font_small = pygame.font.Font(font_name, 14)
+	game_font_large = pygame.font.Font(font_name, 32)
 
 def setup_perspective():
 	glu.gluPerspective(30, 1.0*1024/768, 0.1, 200.0)

@@ -227,7 +227,7 @@ class NetworkPlayer(Player):
 			while message:
 				self.process_message(message)
 				message = self.connection.read_message()
-		except ConnectionClosed, e:
+		except ConnectionClosed as e:
 			self.server.player_leaved(self)
 
 	def tick(self):
@@ -317,7 +317,7 @@ class NetworkPlayer(Player):
 
 
 		s = "Unknown message " + str(message) + " from player: " + self.name
-		print s
+		print(s)
 		logging.error(s)
 
 	def own_kan_played_by_me(self, kan, new_tile, dora_indicator):
@@ -432,7 +432,7 @@ bot_names = (name for name in [ "Panda", "Saki", "Yogi" ])
 class BotPlayer(Player):
 
 	def __init__(self, server):
-		Player.__init__(self, server, bot_names.next())
+		Player.__init__(self, server, next(bot_names))
 		self.engine = BotEngine()
 		self.action = None
 

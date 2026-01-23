@@ -132,7 +132,7 @@ void process_commands(FILE *file, FILE *fileout, GameContext *gc)
 
 		if (!strcmp(line, "YAKU")) {
 			int yaku = compute_yaku_of_hand(gc->hand, gc->open_sets, gc->open_sets_count, gc->closed_kans, 
-				gc->closed_kans_count,gc->round_wind, gc->player_wind);
+				gc->closed_kans_count,gc->round_wind, gc->player_wind, gc->dora_indicators, gc->dora_count);
 			fprintf(fileout, "%i\n", yaku);
 			continue;
 		}
@@ -143,7 +143,14 @@ void process_commands(FILE *file, FILE *fileout, GameContext *gc)
 				fprintf(fileout, "Error: Invalid format (%s)\n", line);
 				continue;
 			}
-			// TODO: Process DORA
+			// Process DORA indicators
+			tile_id *a = array;
+			gc->dora_count = 0;
+			while ((*a) != TILE_NONE && gc->dora_count < 10) {
+				gc->dora_indicators[gc->dora_count] = *a;
+				gc->dora_count++;
+				a++;
+			}
 			free(array);
 			continue;
 		}

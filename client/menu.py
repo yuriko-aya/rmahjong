@@ -16,7 +16,7 @@ class MenuState(OfflineState):
 	def enter_state(self):
 		OfflineState.enter_state(self)
 		x, y = 340, 250	
-		widgets = [ TextWidget((x + 150, y), self.label, font = graphics.font_large) ]
+		widgets = [ TextWidget((x + 150, y), self.label, font = graphics.game_font_large) ]
 		y += 40
 		for name, callback in self.items:
 			button = Button((x, y), (320, 40), name, callback)
@@ -125,7 +125,7 @@ class MainMenuState(MenuState):
 
 	def enter_state(self):
 		MenuState.enter_state(self)
-		self.add_widget(TextWidget((530, 275), "v" + self.mahjong.get_version_string(), font = graphics.font_small))
+		self.add_widget(TextWidget((530, 275), "v" + self.mahjong.get_version_string(), font = graphics.game_font_small))
 
 	def on_new_game(self, button):
 		self.mahjong.set_state(PlayerNameState(self.mahjong, lambda state: state.mahjong.set_state(PlayersCountState(state.mahjong))))
